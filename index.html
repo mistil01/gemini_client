@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Gemini Chat - English</title>
+  <style>
+    :root {
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color-scheme: dark;
+      color: #f5f7ff;
+      background: #0f172a;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: radial-gradient(circle at top, rgba(96, 165, 250, 0.16), transparent 36%),
+        radial-gradient(circle at bottom right, rgba(59, 130, 246, 0.12), transparent 28%),
+        #020617;
+    }
+
+    .app {
+      width: min(100%, 900px);
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+      border-radius: 24px;
+      box-shadow: 0 30px 80px rgba(15, 23, 42, 0.45);
+      padding: 28px;
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: 2rem;
+      letter-spacing: -0.04em;
+    }
+
+    p.description {
+      margin: 0 0 28px;
+      color: #94a3b8;
+      line-height: 1.6;
+    }
+
+    .controls {
+      display: grid;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    textarea {
+      min-height: 150px;
+      width: 100%;
+      border-radius: 18px;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      background: rgba(15, 23, 42, 0.92);
+      color: #e2e8f0;
+      padding: 16px;
+      font-size: 1rem;
+      resize: vertical;
+      transition: border-color 0.2s ease;
+    }
+
+    textarea:focus {
+      outline: none;
+      border-color: #60a5fa;
+      box-shadow: 0 0 0 4px rgba(96, 165, 250, 0.12);
+    }
+
+    .button-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      border: none;
+      border-radius: 14px;
+      padding: 14px 20px;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    button.primary {
+      background: linear-gradient(135deg, #3b82f6, #60a5fa);
+      color: white;
+    }
+
+    button.secondary {
+      background: rgba(148, 163, 184, 0.14);
+      color: #cbd5e1;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+    }
+
+    .status {
+      color: #a5b4fc;
+      font-size: 0.95rem;
+      min-height: 22px;
+    }
+
+    .response-card {
+      border-radius: 22px;
+      border: 1px solid rgba(148, 163, 184, 0.12);
+      background: rgba(15, 23, 42, 0.85);
+      padding: 22px;
+      line-height: 1.7;
+      color: #e2e8f0;
+      white-space: pre-wrap;
+      min-height: 120px;
+    }
+
+    .hint {
+      margin-top: 20px;
+      color: #94a3b8;
+      font-size: 0.95rem;
+    }
+
+    .endpoint {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      color: #93c5fd;
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <h1>AI Gemini Chat</h1>
+      <p class="description">Write a question or command, and the frontend will send it to the API at <span class="endpoint">http://localhost:8000/requests</span>.</p>
+    </header>
+
+    <section class="controls">
+      <label for="prompt">Request text</label>
+      <textarea id="prompt" placeholder="For example: How to make a traditional soup..." spellcheck="true"></textarea>
+      <div class="button-row">
+        <button id="sendBtn" class="primary">Send</button>
+        <button id="clearBtn" class="secondary">Clear</button>
+      </div>
+      <div id="status" class="status"></div>
+    </section>
+
+    <section>
+      <h2>AI Response</h2>
+      <div id="response" class="response-card">The response will appear here after sending a request.</div>
+    </section>
+
+    <p class="hint">If the request doesn't go through, check that the server is running and that CORS is enabled for <span class="endpoint">http://localhost:5500</span>.</p>
+  </main>
+
+  <script>
+    const promptInput = document.getElementById('prompt');
+    const sendBtn = document.getElementById('sendBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const statusLabel = document.getElementById('status');
+    const responseBox = document.getElementById('response');
+
+    const API_URL = 'http://localhost:8000/requests';
+
+    async function sendPrompt() {
+      const prompt = promptInput.value.trim();
+      if (!prompt) {
+        statusLabel.textContent = 'Please enter a request before sending.';
+        return;
+      }
+
+      statusLabel.textContent = 'Sending request...';
+      sendBtn.disabled = true;
+      responseBox.textContent = '';
+
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          mode: 'cors',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
+          },
+          body: JSON.stringify({ prompt })
+        });
+
+        if (!res.ok) {
+          const errorText = await res.text();
+          throw new Error(`${res.status} ${res.statusText}: ${errorText}`);
+        }
+
+        let data;
+        try {
+          data = await res.json();
+        } catch (parseError) {
+          throw new Error('Failed to parse server response as JSON: ' + parseError.message);
+        }
+
+        if (data.answer === undefined) {
+          throw new Error('API response missing answer field');
+        }
+
+        responseBox.textContent = data.answer;
+        statusLabel.textContent = 'Response received successfully.';
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        responseBox.textContent = 'Error during request: ' + message;
+        statusLabel.textContent = 'Failed to get response.';
+        if (message.includes('Failed to fetch') || message.includes('NetworkError') || message.includes('CORS')) {
+          statusLabel.textContent = 'Network or CORS error: check server and headers.';
+        }
+      } finally {
+        sendBtn.disabled = false;
+      }
+    }
+
+    function clearPrompt() {
+      promptInput.value = '';
+      responseBox.textContent = 'The response will appear here after sending a request.';
+      statusLabel.textContent = '';
+      promptInput.focus();
+    }
+
+    sendBtn.addEventListener('click', sendPrompt);
+    clearBtn.addEventListener('click', clearPrompt);
+
+    promptInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+        event.preventDefault();
+        sendPrompt();
+      }
+    });
+  </script>
+</body>
+</html>
